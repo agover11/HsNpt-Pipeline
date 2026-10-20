@@ -1,0 +1,8 @@
+name: trim_galore_env
+channels:
+- conda-forge
+- bioconda
+- nodefaults
+
+dependencies:
+- trim-galore=0.6.10

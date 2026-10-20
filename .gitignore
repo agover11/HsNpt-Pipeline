@@ -1,0 +1,6 @@
+work/
+results/
+.nextflow*
+reference/
+stub_data/
+.DS_Store
