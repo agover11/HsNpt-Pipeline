@@ -1,0 +1,9 @@
+name: leviosam2_env
+channels:
+- conda-forge
+- bioconda
+- nodefaults
+
+dependencies:
+- leviosam2
+- samtools=1.24
