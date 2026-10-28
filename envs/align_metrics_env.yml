@@ -1,9 +1,0 @@
-name: align_metrics_env
-channels:
-- conda-forge
-- bioconda
-- nodefaults
-
-dependencies:
-- gatk4=4.6.2.0
-- r-base
