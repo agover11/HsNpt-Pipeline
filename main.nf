@@ -1,0 +1,62 @@
+#!/usr/bin/env nextflow
+
+include {FASTQC} from './modules/fastqc'
+include {TRIM_GALORE} from './modules/trim_galore'
+include {REFERENCE_INDEX} from './modules/reference_index'
+include {BWA_MEM} from './modules/bwa_mem'
+include {MARKDUP} from './modules/markdup'
+include {SAMTOOLS_STATS} from './modules/samtools_stats'
+include {SAMTOOLS_COVERAGE} from './modules/samtools_coverage'
+include {BEDTOOLS_GENOMECOV} from './modules/bedtools_genomecov'
+include {CONCAT_VCF} from './modules/concat_vcf'
+include {BCFTOOLS_CALL} from './modules/bcftools_call'
+include {VCF_STATS} from './modules/vcf_stats'
+include {BEAGLE_PHASE} from './modules/beagle_phase'
+include {HAPLOTYPE_GENOME} from './modules/haplotype_genome'
+include {REALIGN} from './modules/realign'
+include {LEVIOSAM2_LIFT} from './modules/leviosam2_lift'
+include {LEVIOSAM2_RECONCILE} from './modules/leviosam2_reconcile'
+include {DEEPVARIANT} from './modules/deepvariant'
+include {MULTIQC} from './modules/multiqc'
+
+workflow {
+
+    //Make a channel with the paired FASTQs for each DNA sample in the sheet
+    Channel.fromPath(params.samplesheet)
+    | splitCsv(header: true)
+    | filter { it.data_type == 'DNA' }
+    | map { row ->
+        def meta = [id: row.sample_id, sex: row.sex, exposure: row.exposure, flowcell: row.flowcell]
+        def f1 = row.fastq_1.startsWith('/') ? row.fastq_1 : "${params.fastq_dir}/${row.fastq_1}"
+        def f2 = row.fastq_2.startsWith('/') ? row.fastq_2 : "${params.fastq_dir}/${row.fastq_2}"
+        tuple(meta, file(f1, checkIfExists: true), file(f2, checkIfExists: true))
+    }
+    | set { reads_ch }
+
+    //Index the reference (bwa index, samtools faidx)
+    REFERENCE_INDEX(file(params.ref_fasta, checkIfExists: true))
+    ref = REFERENCE_INDEX.out.ref
+
+    //QC and trimming of the raw reads
+    FASTQC(reads_ch)
+    TRIM_GALORE(reads_ch)
+
+    //Align the trimmed reads to the reference
+    BWA_MEM(TRIM_GALORE.out.reads.combine(ref))
+
+    //Mark duplicates (samtools)
+    MARKDUP(BWA_MEM.out.bam)
+
+    //Alignment QC and coverage (coverage tells us high vs low depth)
+    calling_bam = MARKDUP.out.bam
+    SAMTOOLS_STATS(calling_bam)
+    SAMTOOLS_COVERAGE(calling_bam)
+    BEDTOOLS_GENOMECOV(calling_bam)
+
+    //Rough genotyping as in the impute-first paper: bcftools mpileup + call, per mouse and chromosome
+    calling_bam
+    | combine(Channel.fromList(params.chroms))
+    | combine(ref)
+    | set { bcf_in_ch }
+    BCFTOOLS_CALL(bcf_in_ch)
+}
