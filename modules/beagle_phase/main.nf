@@ -1,7 +1,7 @@
 #!/usr/bin/env nextflow
 include { jmem } from '../functions.nf'
 
-// Phase and impute one mouse's rough genotypes on one chromosome against the founder VCF (default parameters)
+//Phase and impute one mouse's rough genotypes on one chromosome against the founder VCF (default parameters)
 process BEAGLE_PHASE {
     label 'process_high'
     conda 'envs/beagle_env.yml'

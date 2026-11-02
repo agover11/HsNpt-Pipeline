@@ -1,25 +1,26 @@
 #!/usr/bin/env nextflow
 
+//Join one mouse's phased chromosomes into a single VCF
 process CONCAT_VCF {
-    label 'process_medium'
+    label 'process_low'
     conda 'envs/bcftools_env.yml'
+    publishDir "${params.outdir}/phased", mode:'copy'
 
     input:
-    path vcfs
-    path tbis
+    tuple val(meta), path(vcfs), path(tbis)
 
     output:
-    tuple path("cohort.raw.vcf.gz"), path("cohort.raw.vcf.gz.tbi"), emit: vcf
+    tuple val(meta), path("${meta.id}.phased.vcf.gz"), path("${meta.id}.phased.vcf.gz.tbi"), emit: vcf
 
     script:
     """
-    bcftools concat -Oz -o cohort.raw.vcf.gz $vcfs
-    bcftools index -t cohort.raw.vcf.gz
+    bcftools concat -Oz -o ${meta.id}.phased.vcf.gz $vcfs
+    bcftools index -t ${meta.id}.phased.vcf.gz
     """
 
     stub:
     """
-    touch cohort.raw.vcf.gz cohort.raw.vcf.gz.tbi
+    touch ${meta.id}.phased.vcf.gz ${meta.id}.phased.vcf.gz.tbi
     """
 
 }

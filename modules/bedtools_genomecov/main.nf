@@ -1,6 +1,6 @@
 #!/usr/bin/env nextflow
 
-// Coverage track for genome browsers (tutorial Step 11 on ngs101)
+//Coverage track for genome browsers (tutorial Step 11 on ngs101)
 process BEDTOOLS_GENOMECOV {
     label 'process_single'
     conda 'envs/bedtools_env.yml'

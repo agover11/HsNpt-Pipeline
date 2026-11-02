@@ -79,7 +79,7 @@ workflow {
     //Variant counts, stats and a BED of variant positions per mouse
     VCF_STATS(CONCAT_VCF.out.vcf)
 
-    // Build each mouse's two haplotype genomes (and chain files) from its phased VCF
+    //Build each mouse's two haplotype genomes (and chain files) from its phased VCF
     CONCAT_VCF.out.vcf
     | combine(Channel.of(1, 2))
     | combine(ref)
