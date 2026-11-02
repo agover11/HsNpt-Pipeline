@@ -12,7 +12,6 @@ process REALIGN {
     tuple val(meta), val(hap), path("${meta.id}.hap${hap}.bam"), path(chain), emit: bam
 
     script:
-    def rg = "@RG\\tID:${meta.flowcell}.${meta.id}\\tSM:${meta.id}\\tPL:ILLUMINA\\tLB:${meta.id}_lib"
     """
     bwa index $genome
     bwa mem -t ${task.cpus} -M -R '${rg}' $genome $read1 $read2 \\
