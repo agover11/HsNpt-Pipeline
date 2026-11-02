@@ -59,4 +59,20 @@ workflow {
     | combine(ref)
     | set { bcf_in_ch }
     BCFTOOLS_CALL(bcf_in_ch)
+
+    //Phase and impute each mouse and chromosome against the founder VCF (Beagle)
+    founder_ch = Channel.value(tuple(file(params.founder_vcf, checkIfExists: true), file("${params.founder_vcf}.tbi", checkIfExists: true)))
+    map_ch = params.genetic_map ? Channel.value(file(params.genetic_map, checkIfExists: true)) : Channel.value([])
+    BEAGLE_PHASE(BCFTOOLS_CALL.out.vcf, founder_ch, map_ch)
+
+    //Join each mouse's chromosomes (in params.chroms order) into one phased VCF
+    BEAGLE_PHASE.out.vcf
+    | map { meta, chrom, vcf, tbi -> tuple(meta.id, meta, chrom, vcf, tbi) }
+    | groupTuple(by: 0, size: params.chroms.size())
+    | map { id, metas, chroms, vcfs, tbis ->
+        def order = (0..<chroms.size()).toList().sort(false) { params.chroms.indexOf(chroms[it]) }
+        tuple(metas[0], order.collect { vcfs[it] }, order.collect { tbis[it] })
+    }
+    | set { per_mouse_ch }
+    CONCAT_VCF(per_mouse_ch)
 }
