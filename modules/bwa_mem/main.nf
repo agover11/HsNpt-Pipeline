@@ -5,7 +5,7 @@ process BWA_MEM {
     conda 'envs/bwa_env.yml'
 
     input:
-    tuple val(meta), path(read1), path(read2), path(fasta), path(idx), path(dict)
+    tuple val(meta), path(read1), path(read2), path(fasta), path(idx)
 
     output:
     tuple val(meta), path("${meta.id}.sorted.bam"), emit: bam
