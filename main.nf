@@ -75,4 +75,15 @@ workflow {
     }
     | set { per_mouse_ch }
     CONCAT_VCF(per_mouse_ch)
+
+    //Variant counts, stats and a BED of variant positions per mouse
+    VCF_STATS(CONCAT_VCF.out.vcf)
+
+    // Build each mouse's two haplotype genomes (and chain files) from its phased VCF
+    CONCAT_VCF.out.vcf
+    | combine(Channel.of(1, 2))
+    | combine(ref)
+    | map { meta, vcf, tbi, hap, fasta, idx -> tuple(meta, hap, vcf, tbi, fasta, idx) }
+    | set { hap_in_ch }
+    HAPLOTYPE_GENOME(hap_in_ch)
 }
