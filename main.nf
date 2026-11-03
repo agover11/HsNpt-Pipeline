@@ -1,4 +1,5 @@
 #!/usr/bin/env nextflow
+nextflow.enable.dsl = 2
 
 include {FASTQC} from './modules/fastqc'
 include {TRIM_GALORE} from './modules/trim_galore'
@@ -53,7 +54,7 @@ workflow {
     SAMTOOLS_COVERAGE(calling_bam)
     BEDTOOLS_GENOMECOV(calling_bam)
 
-    //Rough genotyping as in the impute-first paper: bcftools mpileup + call, per mouse and chromosome
+    //Rough genotyping: bcftools mpileup + call, per mouse and chromosome
     calling_bam
     | combine(Channel.fromList(params.chroms))
     | combine(ref)
@@ -86,4 +87,31 @@ workflow {
     | map { meta, vcf, tbi, hap, fasta, idx -> tuple(meta, hap, vcf, tbi, fasta, idx) }
     | set { hap_in_ch }
     HAPLOTYPE_GENOME(hap_in_ch)
+
+    //Align the reads to each haplotype separately
+    TRIM_GALORE.out.reads.map { [it[0].id, it[0], it[1], it[2]] }
+    | combine(HAPLOTYPE_GENOME.out.genome.map { [it[0].id, it[1], it[2], it[3]] }, by: 0)
+    | map { id, meta, r1, r2, hap, genome, chain -> tuple(meta, hap, r1, r2, genome, chain) }
+    | set { realign_in_ch }
+    REALIGN(realign_in_ch)
+
+    //Lift each haplotype's alignments back to mm10, then keep the best alignment per read
+    LEVIOSAM2_LIFT(REALIGN.out.bam.combine(ref))
+    LEVIOSAM2_LIFT.out.bam
+    | map { meta, hap, bam -> tuple(meta.id, meta, bam) }
+    | groupTuple(by: 0, size: 2)
+    | map { id, metas, bams -> tuple(metas[0], bams) }
+    | set { reconcile_in_ch }
+    LEVIOSAM2_RECONCILE(reconcile_in_ch)
+
+    //Final variant calls from the reconciled alignments (DeepVariant)
+    DEEPVARIANT(LEVIOSAM2_RECONCILE.out.bam.combine(ref))
+
+    //Combine all QC outputs into one report
+    FASTQC.out.reports
+    | mix(TRIM_GALORE.out.reports, MARKDUP.out.metrics, SAMTOOLS_STATS.out.stats, SAMTOOLS_STATS.out.flagstat, SAMTOOLS_COVERAGE.out.coverage, VCF_STATS.out.stats)
+    | collect
+    | set { qc_ch }
+    MULTIQC(qc_ch)
+
 }
