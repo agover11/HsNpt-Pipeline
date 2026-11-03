@@ -1,6 +1,6 @@
 #!/usr/bin/env nextflow
 
-//One haplotype (1 or 2) of one mouse: ALT alleles from the phased VCF substituted into the reference,
+//One haplotype (1 or 2) of one mouse: ALT alleles from the phased VCF substituted into the reference
 //plus the chain file describing the coordinate shifts
 process HAPLOTYPE_GENOME {
     label 'process_low'

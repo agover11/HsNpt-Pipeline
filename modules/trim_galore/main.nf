@@ -1,6 +1,6 @@
 #!/usr/bin/env nextflow
 
-// Adapter trimming, bases below Q20 trimmed, reads shorter than 50 bp dropped (tutorial settings)
+//Adapter trimming, bases below Q20 trimmed, reads shorter than 50 bp dropped (tutorial settings)
 process TRIM_GALORE {
     label 'process_medium'
     conda 'envs/trim_galore_env.yml'

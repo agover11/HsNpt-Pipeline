@@ -1,7 +1,7 @@
 #!/usr/bin/env nextflow
 
-//rough genotyping for one mouse and one chromosome: bcftools mpileup + call (default settings),
-//then drop records with QUAL < 20 or INFO/DP above --bcftools_max_dp (the paper used 100, per donor).
+//rough genotyping for one mouse and one chromosome: bcftools mpileup + call (default settings)
+//then drop records with QUAL < 20 or INFO/DP above --bcftools_max_dp (the paper used 100, per donor)
 process BCFTOOLS_CALL {
     label 'process_medium'
     conda 'envs/bcftools_env.yml'

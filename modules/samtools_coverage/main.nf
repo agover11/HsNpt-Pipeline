@@ -1,6 +1,6 @@
 #!/usr/bin/env nextflow
 
-// Mean depth per chromosome: this answers the high vs low coverage question
+//Mean depth per chromosome: this answers the high vs low coverage question
 process SAMTOOLS_COVERAGE {
     label 'process_single'
     conda 'envs/samtools_env.yml'

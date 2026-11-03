@@ -1,6 +1,6 @@
 #!/usr/bin/env nextflow
 
-// BWA-MEM alignment of the full read set to one haplotype genome of one mouse
+//BWA-MEM alignment of the full read set to one haplotype genome of one mouse
 process REALIGN {
     label 'process_high'
     conda 'envs/bwa_env.yml'
