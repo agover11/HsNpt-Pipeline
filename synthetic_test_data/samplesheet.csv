@@ -1,0 +1,4 @@
+sample_id,data_type,sex,exposure,flowcell,site,cancer,fastq_1,fastq_2,vcf
+mouse1,DNA,male,sham,TESTFC,,,mouse1_R1.fastq.gz,mouse1_R2.fastq.gz,
+mouse2,DNA,female,sham,TESTFC,,,mouse2_R1.fastq.gz,mouse2_R2.fastq.gz,
+mouse3,DNA,male,gamma,TESTFC,,,mouse3_R1.fastq.gz,mouse3_R2.fastq.gz,

@@ -1,9 +1,9 @@
 name: leviosam2_env
 channels:
-- conda-forge
-- bioconda
-- nodefaults
-
+  - conda-forge
+  - bioconda
+  - nodefaults
 dependencies:
-- leviosam2
-- samtools=1.24
+  - leviosam2=0.5.0
+  - ucsc-chainswap
+  - samtools=1.21
