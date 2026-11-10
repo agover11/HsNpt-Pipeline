@@ -23,7 +23,7 @@ include {MULTIQC} from './modules/multiqc'
 
 workflow {
 
-    // Make a channel with the paired FASTQs for each DNA sample in the sheet
+    //Make a channel with the paired FASTQs for each DNA sample in the sheet
     Channel.fromPath(params.samplesheet)
     | splitCsv(header: true)
     | filter { it.data_type == 'DNA' }
@@ -35,35 +35,35 @@ workflow {
     }
     | set { reads_ch }
 
-    // Index the reference (bwa index, samtools faidx)
+    //Index the reference (bwa index, samtools faidx)
     REFERENCE_INDEX(file(params.ref_fasta, checkIfExists: true))
     ref = REFERENCE_INDEX.out.ref
 
-    // QC and trimming of the raw reads
+    //QC and trimming of the raw reads
     FASTQC(reads_ch)
     TRIM_GALORE(reads_ch)
 
-    // Align the trimmed reads to the reference
+    //Align the trimmed reads to the reference
     BWA_MEM(TRIM_GALORE.out.reads.combine(ref))
 
-    // Mark duplicates (samtools)
+    //Mark duplicates (samtools)
     MARKDUP(BWA_MEM.out.bam)
 
-    // Alignment QC and coverage (coverage tells us high vs low depth)
+    //Alignment QC and coverage (coverage tells us high vs low depth)
     calling_bam = MARKDUP.out.bam
     SAMTOOLS_STATS(calling_bam)
     SAMTOOLS_COVERAGE(calling_bam)
     BEDTOOLS_GENOMECOV(calling_bam)
 
-    // Rough genotyping as in the impute-first paper: bcftools mpileup + call, per mouse and chromosome
+    //Rough genotyping as in the impute-first paper: bcftools mpileup + call, per mouse and chromosome
     calling_bam
     | combine(Channel.fromList(params.chroms))
     | combine(ref)
     | set { bcf_in_ch }
     BCFTOOLS_CALL(bcf_in_ch)
 
-    // Founder panel: one ready-made VCF (--founder_vcf), or per-strain VCFs merged here, given as a glob (--founder_vcfs)
-    // or as a text file listing one path or URL per line (--founder_vcf_list)
+    //Founder panel: one ready-made VCF (--founder_vcf), or per-strain VCFs merged here, given as a glob (--founder_vcfs)
+    //or as a text file listing one path or URL per line (--founder_vcf_list)
     if (params.founder_vcf_list) {
         Channel.fromPath(params.founder_vcf_list, checkIfExists: true)
         | splitText { it.trim() }
@@ -82,11 +82,11 @@ workflow {
         founder_ch = Channel.value(tuple(file(params.founder_vcf, checkIfExists: true), file("${params.founder_vcf}.tbi", checkIfExists: true)))
     }
 
-    // Phase and impute each mouse and chromosome against the founder VCF (Beagle)
+    //Phase and impute each mouse and chromosome against the founder VCF (Beagle)
     map_ch = params.genetic_map ? Channel.value(file(params.genetic_map, checkIfExists: true)) : Channel.value([])
     BEAGLE_PHASE(BCFTOOLS_CALL.out.vcf, founder_ch, map_ch)
 
-    // Join each mouse's chromosomes (in params.chroms order) into one phased VCF
+    //Join each mouse's chromosomes (in params.chroms order) into one phased VCF
     BEAGLE_PHASE.out.vcf
     | map { meta, chrom, vcf, tbi -> tuple(meta.id, meta, chrom, vcf, tbi) }
     | groupTuple(by: 0, size: params.chroms.size())
@@ -97,10 +97,10 @@ workflow {
     | set { per_mouse_ch }
     CONCAT_VCF(per_mouse_ch)
 
-    // Variant counts, stats and a BED of variant positions per mouse
+    //Variant counts, stats and a BED of variant positions per mouse
     VCF_STATS(CONCAT_VCF.out.vcf)
 
-    // Build each mouse's two haplotype genomes (and chain files) from its phased VCF
+    //Build each mouse's two haplotype genomes (and chain files) from its phased VCF
     CONCAT_VCF.out.vcf
     | combine(Channel.of(1, 2))
     | combine(ref)
@@ -108,14 +108,14 @@ workflow {
     | set { hap_in_ch }
     HAPLOTYPE_GENOME(hap_in_ch)
 
-    // Align the reads to each haplotype separately
+    //Align the reads to each haplotype separately
     TRIM_GALORE.out.reads.map { [it[0].id, it[0], it[1], it[2]] }
     | combine(HAPLOTYPE_GENOME.out.genome.map { [it[0].id, it[1], it[2], it[3]] }, by: 0)
     | map { id, meta, r1, r2, hap, genome, chain -> tuple(meta, hap, r1, r2, genome, chain) }
     | set { realign_in_ch }
     REALIGN(realign_in_ch)
 
-    // Lift each haplotype's alignments back to mm10, then keep the best alignment per read
+    //Lift each haplotype's alignments back to mm10, then keep the best alignment per read
     LEVIOSAM2_LIFT(REALIGN.out.bam.combine(ref))
     LEVIOSAM2_LIFT.out.bam
     | map { meta, hap, bam -> tuple(meta.id, meta, bam) }
@@ -124,10 +124,10 @@ workflow {
     | set { reconcile_in_ch }
     LEVIOSAM2_RECONCILE(reconcile_in_ch)
 
-    // Final variant calls from the reconciled alignments (DeepVariant, as in the paper)
+    //Final variant calls from the reconciled alignments (DeepVariant, as in the paper)
     DEEPVARIANT(LEVIOSAM2_RECONCILE.out.bam.combine(ref))
 
-    // Combine all QC outputs into one report
+    //Combine all QC outputs into one report
     FASTQC.out.reports
     | mix(TRIM_GALORE.out.reports, MARKDUP.out.metrics, SAMTOOLS_STATS.out.stats, SAMTOOLS_STATS.out.flagstat, SAMTOOLS_COVERAGE.out.coverage, VCF_STATS.out.stats)
     | collect
