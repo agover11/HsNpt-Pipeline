@@ -17,8 +17,11 @@ process LEVIOSAM2_LIFT {
     chainSwap $chain ${meta.id}.hap${hap}.swapped.chain
     leviosam2 index -c ${meta.id}.hap${hap}.swapped.chain -p ${meta.id}.hap${hap} -F ${fasta}.fai
     leviosam2 lift -C ${meta.id}.hap${hap}.clft -a $bam -p ${meta.id}.hap${hap}.lift -O bam -t ${task.cpus} -m -f $fasta
-    # reconcile needs both haplotype BAMs in the same (read name) order
-    samtools sort -n -@ ${task.cpus} -o ${meta.id}.hap${hap}.lifted.bam ${meta.id}.hap${hap}.lift.bam
+    # reconcile compares the two haplotype BAMs record by record, so both need the same records in the same (read name) order.
+    # Secondary and supplementary alignments (flags 256 and 2048) differ between haplotypes, so keep primary records only
+    # (DeepVariant ignores secondary and supplementary alignments by default anyway).
+    samtools view -b -F 0x900 -@ ${task.cpus} ${meta.id}.hap${hap}.lift.bam \\
+    | samtools sort -n -@ ${task.cpus} -o ${meta.id}.hap${hap}.lifted.bam -
     """
 
     stub:
