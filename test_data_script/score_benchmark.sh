@@ -20,7 +20,7 @@ table() {   # vcf, extra bcftools view filter args
 }
 T=$(mktemp); C=$(mktemp); trap 'rm -f "$T" "$C"' EXIT
 table "$TRUTH" > "$T"
-table "$CALLED" -f PASS > "$C"
+table "$CALLED" -f "${CALLED_FILTER:-PASS}" > "$C"
 
 awk -F'\t' '
   NR==FNR { tt[$1]=$2; tg[$1]=$3; next }
