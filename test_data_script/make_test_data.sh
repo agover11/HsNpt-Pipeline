@@ -31,16 +31,20 @@ if [ ! -s "$OUT/founders.vcf.gz" ]; then
 for S in $STRAINS; do
   echo "Founder $S"
   # join SNPs and indels, keep PASS sites where the (inbred) strain is homozygous, keep only the genotype
-  bcftools concat -a -r "$CHR:$START-$END" -Ou \
+  bcftools concat -a -r "$CHR:$START-$END" -Ob -o "$OUT/strains/$S.all.bcf" \
     "$BASE/$S.mgp.v5.snps.dbSNP142.vcf.gz" "$BASE/$S.mgp.v5.indels.dbSNP142.normed.vcf.gz" \
-    | bcftools view -f PASS,. -i 'GT="hom"' -Ou \
-    | bcftools annotate -x INFO,^FORMAT/GT -Oz -o "$OUT/strains/$S.vcf.gz" \
     || { echo "Could not read $S from $BASE (check the file names)"; exit 1; }
+  bcftools view -f PASS,. -i 'GT="hom"' -Ou "$OUT/strains/$S.all.bcf" \
+    | bcftools annotate -x INFO,^FORMAT/GT -Oz -o "$OUT/strains/$S.vcf.gz"
   bcftools index -t "$OUT/strains/$S.vcf.gz"
-done
+  # untrusted sites: not PASS or not homozygous
+  bcftools query -f '%CHROM\t%POS\n' -e '(FILTER="PASS" || FILTER=".") && GT="hom"' "$OUT/strains/$S.all.bcf"
+done | sort -u > "$OUT/bad_sites.tsv"
+echo "Founder sites dropped: $(wc -l < "$OUT/bad_sites.tsv")"
 
-# 3. Merge: MGP lists only sites that differ from the reference, so missing means reference (-0)
-bcftools merge -0 -Oz -o "$OUT/founders7.vcf.gz" "$OUT"/strains/*.vcf.gz
+# 3. Merge (-0: missing means reference), dropping sites that are bad in any strain
+if [ -s "$OUT/bad_sites.tsv" ]; then DROP="bcftools view -T ^$OUT/bad_sites.tsv -Ov"; else DROP="cat"; fi
+bcftools merge -0 -Ov "$OUT"/strains/*.vcf.gz | $DROP | bgzip > "$OUT/founders7.vcf.gz"
 
 # 4. Add C57BL/6J (the reference) as an all-reference sample
 bcftools view "$OUT/founders7.vcf.gz" \
