@@ -1,6 +1,6 @@
 #!/usr/bin/env nextflow
 
-//Keep the best of the two lifted alignments for each read (mapping quality, alignment score)
+// Keep the best lifted alignment per read (as in the paper), then mark duplicates.
 process LEVIOSAM2_RECONCILE {
     label 'process_medium'
     conda 'envs/leviosam2_env.yml'
@@ -13,11 +13,15 @@ process LEVIOSAM2_RECONCILE {
     tuple val(meta), path("${meta.id}.mm10.bam"), path("${meta.id}.mm10.bam.bai"), emit: bam
 
     script:
-    // each input is passed as -s label:file, with the label (hap1/hap2) taken from the file name
+    // one -s label:file pair per haplotype BAM (label = hap1 / hap2)
     def inputs = bams.collect { b -> "-s ${(b.name =~ /\.(hap\d)\./)[0][1]}:${b}" }.join(' ')
     """
     leviosam2 reconcile ${inputs} -o ${meta.id}.reconciled.bam
-    samtools sort -@ ${task.cpus} -o ${meta.id}.mm10.bam ${meta.id}.reconciled.bam
+    # mark duplicates on the final alignments
+    samtools sort -n -@ ${task.cpus} -u ${meta.id}.reconciled.bam \\
+      | samtools fixmate -m -@ ${task.cpus} -u - - \\
+      | samtools sort -@ ${task.cpus} -u - \\
+      | samtools markdup -@ ${task.cpus} -f ${meta.id}.mm10.markdup_stats.txt - ${meta.id}.mm10.bam
     samtools index ${meta.id}.mm10.bam
     """
 
