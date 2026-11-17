@@ -43,8 +43,9 @@ done | sort -u > "$OUT/bad_sites.tsv"
 echo "Founder sites dropped: $(wc -l < "$OUT/bad_sites.tsv")"
 
 # 3. Merge (-0: missing means reference), dropping sites that are bad in any strain
-if [ -s "$OUT/bad_sites.tsv" ]; then DROP="bcftools view -T ^$OUT/bad_sites.tsv -Ov"; else DROP="cat"; fi
-bcftools merge -0 -Ov "$OUT"/strains/*.vcf.gz | $DROP | bgzip > "$OUT/founders7.vcf.gz"
+bcftools merge -0 -Ov "$OUT"/strains/*.vcf.gz \
+  | awk 'FILENAME==ARGV[1]{b[$1":"$2]=1;next} /^#/||!(($1":"$2) in b)' "$OUT/bad_sites.tsv" - \
+  | bgzip > "$OUT/founders7.vcf.gz"
 
 # 4. Add C57BL/6J (the reference) as an all-reference sample
 bcftools view "$OUT/founders7.vcf.gz" \

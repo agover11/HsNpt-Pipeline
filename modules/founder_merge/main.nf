@@ -29,9 +29,8 @@ process FOUNDER_MERGE {
       bcftools query -f '%CHROM\\t%POS\\n' -e '(FILTER="PASS" || FILTER=".") && GT="hom"' strains/\${s}.all.bcf
     done | sort -u > bad_sites.tsv
     echo "Founder sites dropped: \$(wc -l < bad_sites.tsv)"
-    if [ -s bad_sites.tsv ]; then drop="bcftools view -T ^bad_sites.tsv -Ov"; else drop="cat"; fi
     bcftools merge -0 -Ov strains/*.vcf.gz \\
-      | \$drop \\
+      | awk 'FILENAME==ARGV[1]{b[\$1":"\$2]=1;next} /^#/||!((\$1":"\$2) in b)' bad_sites.tsv - \\
       | ${add_ref} \\
       | ${rename} \\
       | bcftools +setGT -Oz -o founders.vcf.gz -- -t a -n p
